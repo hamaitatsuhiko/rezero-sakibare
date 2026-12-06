@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RE:ZERO 先バレ</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<main class="container">
+  <h1>RE:ZERO</h1>
+  <p>SAKIBARE CHALLENGE</p>
+
+  <section class="panel">
+    <label>先バレ確率</label>
+    <h2>1 / <span id="prob">99</span></h2>
+    <input id="denominator" type="number"
+      min="1" max="10000" value="99">
+  </section>
+
+  <button id="push">PUSH</button>
+
+  <h2 id="result">先バレ待機中…</h2>
+
+  <section class="stats">
+    <div>総回転数<strong id="total">0</strong></div>
+    <div>先バレ<strong id="hits">0</strong></div>
+    <div>連続ハズレ<strong id="streak">0</strong></div>
+    <div>発生率<strong id="rate">0%</strong></div>
+  </section>
+
+  <button id="reset">リセット</button>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+$("denominator").addEventListener("input", () => {
+  $("prob").textContent = $("denominator").value;
+});
+
+$("push").addEventListener("click", async () => {
+  const denominator = Number($("denominator").value);
+
+  if (!Number.isInteger(denominator) ||
+      denominator < 1 || denominator > 10000) {
+    alert("1～10000で設定してください");
+    return;
+  }
+
+  const response = await fetch("/draw", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: new URLSearchParams({ denominator })
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    alert(data.error);
+    return;
+  }
+
+  $("total").textContent = data.total;
+  $("hits").textContent = data.hits;
+  $("streak").textContent = data.streak;
+  $("rate").textContent = data.rate + "%";
+
+  if (data.hit) {
+    $("result").textContent = "先バレ発生！！";
+    $("result").classList.add("hit");
+    playAlert();
+
+    setTimeout(() => {
+      $("result").classList.remove("hit");
+      $("result").textContent = "先バレ待機中…";
+    }, 1800);
+  } else {
+    $("result").textContent = "ハズレ…";
+  }
+});
+
+function playAlert() {
+  const AudioContext =
+    window.AudioContext || window.webkitAudioContext;
+
+  if (!AudioContext) return;
+
+  const ctx = new AudioContext();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = "sawtooth";
+  osc.frequency.value = 880;
+
+  gain.gain.setValueAtTime(0.2, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001, ctx.currentTime + 0.7
+  );
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start();
+  osc.stop(ctx.currentTime + 0.7);
+  osc.onended = () => ctx.close();
+}
+
+$("reset").addEventListener("click", async () => {
+  if (!confirm("リセットしますか？")) return;
+
+  await fetch("/reset", { method: "POST" });
+
+  $("total").textContent = 0;
+  $("hits").textContent = 0;
+  $("streak").textContent = 0;
+  $("rate").textContent = "0%";
+  $("result").textContent = "先バレ待機中…";
+});
+</script>
+</body>
+</html>
